@@ -1,3 +1,6 @@
+/**
+Script que lista os usuários sysadmin
+*/
 SELECT
     SP.name AS LOGIN,
     SP.type_desc AS TIPO_LOGIN,
