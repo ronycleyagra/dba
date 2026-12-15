@@ -1,0 +1,43 @@
+# Visual Studio e SSMS
+.vs/
+*.vsidx
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Visual Studio Code (configurações locais)
+.vscode/
+
+# Arquivos temporários
+*.tmp
+*.temp
+*.log
+*.bak
+*.cache
+~$*
+
+# Arquivos físicos do SQL Server
+*.mdf
+*.ndf
+*.ldf
+
+# Backups do SQL Server
+*.trn
+*.dif
+*.bkp
+
+# Arquivos de credenciais
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# Diretórios de compilação
+bin/
+obj/
