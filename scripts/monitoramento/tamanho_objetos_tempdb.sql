@@ -1,3 +1,6 @@
+/**
+* Script qeue lista o tamanho total dos objetos usados na base tempdb
+*/
 USE tempdb;
 GO
 

@@ -1,3 +1,6 @@
+/**
+* Script qeue lista as conexões abertas no momento
+*/
 SELECT
     s.session_id,
     s.login_name,

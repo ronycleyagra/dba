@@ -1,3 +1,11 @@
+/**
+* Stored Procedures que verifica se o tamanho da tempdb é maior que o limite preestabelecido na tabela de configuração.
+* Caso esse limite seja ultrapassado, o processo que executa a consulta recebe kill e um email enviado para o dba
+* O ideal é que essa consulta seja executada por um job
+*/
+IF DB_ID(N'DB_Monitoramento') IS NULL CREATE DATABASE DB_Monitoramento;
+GO
+
 USE [DB_Monitoramento]
 GO
 
@@ -12,8 +20,48 @@ GO
 SET QUOTED_IDENTIFIER ON
 GO
 
--- EXEC usp_ControleTempDBPorSessao
-ALTER PROCEDURE [dbo].[usp_ControleTempDBPorSessao]
+/**
+* 1ª Parte: criação das tabelas de apoio
+*/
+
+IF OBJECT_ID(N'dbo.TempDBControleConfig',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.TempDBControleConfig (
+        ID int PRIMARY KEY CHECK(ID=1), LimiteMB decimal(19,2) NOT NULL CHECK(LimiteMB>0),
+        Simulacao bit NOT NULL, PerfilMail sysname NULL, Destinatarios nvarchar(4000) NULL
+    );
+END;
+
+IF OBJECT_ID(N'dbo.TempDBLoginsProtegidos',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.TempDBLoginsProtegidos(LoginName sysname PRIMARY KEY);
+END;
+
+IF OBJECT_ID(N'dbo.TempDBControleHistorico',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.TempDBControleHistorico(
+        ID bigint IDENTITY PRIMARY KEY, DataEvento datetime2 NOT NULL DEFAULT SYSDATETIME(),
+        SPID smallint NOT NULL, LoginName sysname, LoginTime datetime, HostName nvarchar(128),
+        Aplicacao nvarchar(128), BaseDados sysname, InternoMB decimal(19,2), UsuarioMB decimal(19,2),
+        TotalMB decimal(19,2), Consulta nvarchar(max), Acao nvarchar(40), Erro nvarchar(4000), ErroMail nvarchar(4000)
+    );
+END
+GO
+
+/**
+* 2ª Parte: Insert dos valores nas tabelas de apoio
+*/
+IF NOT EXISTS (SELECT 1 FROM dbo.TempDBControleConfig WHERE ID = 1)
+    INSERT dbo.TempDBControleConfig (ID, LimiteMB, Simulacao, PerfilMail, Destinatarios)
+    VALUES (1, 25600, 1, NULL, NULL);
+IF NOT EXISTS (SELECT 1 FROM dbo.TempDBLoginsProtegidos WHERE LoginName = N'sa')
+    INSERT dbo.TempDBLoginsProtegidos (LoginName) VALUES (N'sa');
+GO
+
+/**
+* 3ª Parte: Criação da store procedure
+*/
+CREATE OR ALTER PROCEDURE [dbo].[usp_ControleTempDBPorSessao]
 AS
 BEGIN
 
@@ -408,3 +456,24 @@ BEGIN
     DEALLOCATE cur;
 
 END;
+
+GO
+/**
+* 4ª Parte: Criação do job
+*/
+
+USE msdb;
+GO
+IF NOT EXISTS(SELECT 1 FROM dbo.sysjobs WHERE name=N'DBA_CONTROLE_TEMPDB_POR_SESSAO')
+BEGIN
+    DECLARE @job uniqueidentifier,@owner sysname=SUSER_SNAME(0x01);
+    BEGIN TRAN;
+    BEGIN TRY
+        EXEC dbo.sp_add_job @job_name=N'DBA_CONTROLE_TEMPDB_POR_SESSAO',@enabled=0,@owner_login_name=@owner,@description=N'Contencao reativa de consumo da TempDB por sessao.',@job_id=@job OUTPUT;
+        EXEC dbo.sp_add_jobstep @job_id=@job,@step_name=N'Verificar sessoes',@subsystem=N'TSQL',@database_name=N'DB_Monitoramento',@command=N'EXEC dbo.usp_ControleTempDBPorSessao;',@on_success_action=1,@on_fail_action=2;
+        EXEC dbo.sp_add_jobschedule @job_id=@job,@name=N'TempDB_Controle_1min',@freq_type=4,@freq_interval=1,@freq_subday_type=4,@freq_subday_interval=1,@active_start_time=0;
+        EXEC dbo.sp_add_jobserver @job_id=@job;
+    COMMIT;
+    END TRY BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK; THROW; END CATCH;
+END;
+GO
