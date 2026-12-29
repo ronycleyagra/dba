@@ -22,5 +22,5 @@ FROM
     msdb.dbo.backupset BS
 INNER JOIN msdb.dbo.backupmediafamily BMF ON BMF.media_set_id = BS.media_set_id
 WHERE 
-    BS.database_name = 'MinhaBase'
+    BS.database_name = 'SIEG'
 ORDER BY BS.backup_start_date DESC;
