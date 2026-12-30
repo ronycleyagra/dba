@@ -12,7 +12,6 @@ SELECT
     server_principal_name AS LOGIN_NAME,
     application_name      AS PROGRAMA_FONTE,
     host_name             AS HOST_NAME,
-    database_name         AS BANCO_DADOS,
     session_id            AS SESSION_ID,
     server_instance_name  AS INSTANCIA,
     CASE
@@ -28,7 +27,8 @@ FROM
         DEFAULT
     )
 WHERE 
-    client_ip != 'Unknown'
+    client_ip != 'Unknown' 
+    and server_principal_name not in ('NT SERVICE\SQLSERVERAGENT','NT AUTHORITY\NETWORK SERVICE','NT SERVICE\SQLTELEMETRY')
 ORDER BY 
     event_time DESC;
 
